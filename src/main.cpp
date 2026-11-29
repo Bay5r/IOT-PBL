@@ -58,6 +58,8 @@ int readingCount = 0; // Count of valid temperature readings
   //Variable for WiFi and BLE
 const char* ssid = "Bayer"; //WiFi SSID
 const char* password = "12345678"; //WiFi password
+bool wasConnected = false; // Variable to track BLE connection status
+int messageCount = 0; // Variable to count the number of messages received over BLE
 
 // Creating library objects
 Adafruit_BMP280 bmp; // Object for BMP280 sensor
@@ -150,12 +152,30 @@ bool isAuthorized(String uid) {
   return false; 
 } 
 
+//BLE OLED Funtions
+void showOnOLED(String title, String message){
+  display.clearDisplay();
+  display.setTextColor(SSD1306_WHITE);
+
+  display.setTextSize(1);
+  display.setCursor(0, 0);
+  display.println(title);
+  display.drawLine(0, 10, 127, 10, SSD1306_WHITE);
+
+  display.setTextSize(2);
+  display.setCursor(0, 16);
+  display.println(message);
+
+  display.display();
+}
+
 
 void setup() {
   Serial.begin(115200);
   SPI.begin();
   display.begin(SSD1306_SWITCHCAPVCC);
   Wire.begin(21,22);
+  bleBegin("ESP32_BLE");
   Serial.println("Program Started");
 
   //OLED Display Code
@@ -192,6 +212,8 @@ void setup() {
   Serial.print("Access Point \"");
   Serial.println(WiFi.softAPSSID());
   
+  //BLE Code
+  Serial.println("BLE Started");
 }
 
 void loop() {
@@ -221,11 +243,34 @@ void loop() {
     storeTemperatureReading(temperature);
   } 
  //OLED Display Code
- // Currnet Issus of screen not printing avarage temperature (come back later) 
+ // Currnet Issues of screen not printing avarage temperature (come back later) 
   display.clearDisplay();
-  display.setCursor(0, 20);
+  display.setCursor(0, 0);
   display.print("Average Temperature: ");
   display.print(calculateAverageTemperature());
   display.println(" C");
   display.display();
+
+  //BLE Code
+  if (bleIsConnected() == true && wasConnected == false){
+    wasConnected = true;
+    Serial.println("Phone Connected");
+    showOnOLED("BLE Status", "Connected");
 }
+  if (bleIsConnected() == false && wasConnected == true){
+    wasConnected = false;
+    Serial.println("Phone Disconnected");
+    showOnOLED("BLE Status", "Disconnected");
+  }
+    //Message Handling
+    if (bleMessageAvailable() == true){
+      String message = bleReadMessage();
+      messageCount = messageCount + 1;
+      Serial.print("Received Message: ");
+      Serial.println(message);
+      String title = "BLE Message " + String(messageCount);
+      showOnOLED(title, message);
+      bleSend("Room closes at 9 pm");
+    }
+}
+
