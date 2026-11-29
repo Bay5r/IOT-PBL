@@ -189,6 +189,8 @@ void setup() {
   
   //WiFi Code
   WiFi.softAP(ssid, password);
+  Serial.print("Access Point \"");
+  Serial.println(WiFi.softAPSSID());
   
 }
 
