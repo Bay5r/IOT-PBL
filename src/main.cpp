@@ -28,11 +28,6 @@
 #define OLED_DC 25
 #define OLED_CS 26
 #define OLED_RST 33
-#define OLED_CLK 14
-#define OLED_MOSI 13
-
-
-
 
 //Global variables
   // Variables for RFID card access control
@@ -64,7 +59,7 @@ int messageCount = 0; // Variable to count the number of messages received over 
 // Creating library objects
 Adafruit_BMP280 bmp; // Object for BMP280 sensor
 MFRC522 rfid(RFID_SS, RFID_RST); // Create MFRC522 instance 
-Adafruit_SSD1306 display(SCREEN_WIDTH, SCREEN_HEIGHT,&SPI, OLED_DC, OLED_RST, OLED_CS); // Create SSD1306 display object
+Adafruit_SSD1306 display(SCREEN_WIDTH, SCREEN_HEIGHT, &SPI, OLED_DC, OLED_RST, OLED_CS); // Create SSD1306 display object
 
 
 //BMP280 Functions
