@@ -9,6 +9,7 @@
 #include <Adafruit_GFX.h>
 #include <Adafruit_SSD1306.h>
 #include <MFRC522.h>
+#include <ArduinoJson.h>
 
   //WiFi Library 
 #include <WiFi.h> 
@@ -51,7 +52,7 @@ int readingIndex = 0; // Index for storing temperature readings
 int readingCount = 0; // Count of valid temperature readings
   
   //Variable for WiFi and BLE
-const char* ssid = "Bayer"; //WiFi SSID
+const char* ssid = "IOT PBL"; //WiFi SSID
 const char* password = "12345678"; //WiFi password
 bool wasConnected = false; // Variable to track BLE connection status
 int messageCount = 0; // Variable to count the number of messages received over BLE
@@ -59,8 +60,8 @@ int messageCount = 0; // Variable to count the number of messages received over 
 // Creating library objects
 Adafruit_BMP280 bmp; // Object for BMP280 sensor
 MFRC522 rfid(RFID_SS, RFID_RST); // Create MFRC522 instance 
-Adafruit_SSD1306 display(SCREEN_WIDTH, SCREEN_HEIGHT, &SPI, OLED_DC, OLED_RST, OLED_CS); // Create SSD1306 display object
-
+Adafruit_SSD1306 display(SCREEN_WIDTH, SCREEN_HEIGHT,&SPI, OLED_DC, OLED_RST, OLED_CS); // Create SSD1306 display object
+WebServer server(80); // Create a web server object on port 80
 
 //BMP280 Functions
 void storeTemperatureReading(float temp) {
@@ -79,12 +80,15 @@ float calculateAverageTemperature() {
     float sum = 0;
     for (int i = 0; i < readingCount; i++) {
     sum += temperatureReadings[i];
+    //delay(1000); // Delay for 10 milliseconds to allow time for the serial output to be printed
   }
    float average = sum / readingCount;
     Serial.print("Average Temperature: ");
     Serial.print(average);
     Serial.println(" C");
+    delay(1000); // Delay for 1 second to allow time for the serial output to be printed
     return average;
+
 }
 
 //LED Functions
@@ -164,6 +168,20 @@ void showOnOLED(String title, String message){
   display.display();
 }
 
+void jsonReport(){
+  JsonDocument data;
+  // Add key : value pairs (Common Commands: "Add a Key and Value").
+  data["Room Status"] = "TBD";
+  data["Temperature"] = calculateAverageTemperature();
+  data["Fan level"] = "TBD";
+  data["Status Byte"] = "TBD";
+
+  String output;
+  serializeJson(data, output);
+  server.send(200, "application/json", output);
+
+}
+
 
 void setup() {
   Serial.begin(115200);
@@ -209,6 +227,10 @@ void setup() {
   
   //BLE Code
   Serial.println("BLE Started");
+
+  //Web Server Code
+  server.on("/report", jsonReport);
+  server.begin();
 }
 
 void loop() {
@@ -233,7 +255,7 @@ void loop() {
   //BMP280 Sensor Code
  if (millis() - lastTempRead >= TEMP_INTERVAL){
     float temperature = bmp.readTemperature(); 
-    float averageTemperature = calculateAverageTemperature();
+    calculateAverageTemperature();
     lastTempRead = millis(); 
     storeTemperatureReading(temperature);
   } 
@@ -265,7 +287,10 @@ void loop() {
       Serial.println(message);
       String title = "BLE Message " + String(messageCount);
       showOnOLED(title, message);
-      bleSend("Room closes at 9 pm");
+      bleSend("Message Received");
     }
+
+    //Web Server Code
+  server.handleClient(); 
 }
 
