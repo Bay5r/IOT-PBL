@@ -50,6 +50,9 @@ const int MAX_TEMP_READINGS = 10; // Maximum number of readings to store
 float temperatureReadings[MAX_TEMP_READINGS] = {0}; // Array to store the temperature readings
 int readingIndex = 0; // Index for storing temperature readings
 int readingCount = 0; // Count of valid temperature readings
+float lastAverage = 0; //variable to store the last calculated average temperature
+unsigned long oledHold = 0; // Variable to keep BLE message on OLED for a certain time
+unsigned long lastOledUpdate = 0; //Variable to limit how often OLED is updated
   
   //Variable for WiFi and BLE
 const char* ssid = "IOT PBL"; //WiFi SSID
@@ -82,12 +85,13 @@ float calculateAverageTemperature() {
     sum += temperatureReadings[i];
     //delay(1000); // Delay for 10 milliseconds to allow time for the serial output to be printed
   }
-   float average = sum / readingCount;
-    Serial.print("Average Temperature: ");
-    Serial.print(average);
-    Serial.println(" C");
-    delay(1000); // Delay for 1 second to allow time for the serial output to be printed
-    return average;
+    return sum / readingCount;
+  //  float average = sum / readingCount;
+  //   Serial.print("Average Temperature: ");
+  //   Serial.print(average);
+  //   Serial.println(" C");
+  //   delay(1000); // Delay for 1 second to allow time for the serial output to be printed
+  //   return average;
 
 }
 
@@ -166,13 +170,14 @@ void showOnOLED(String title, String message){
   display.println(message);
 
   display.display();
+  oledHold = millis() + 3000; // Keep the message on the OLED for 3 seconds
 }
 
 void jsonReport(){
   JsonDocument data;
   // Add key : value pairs (Common Commands: "Add a Key and Value").
   data["Room Status"] = "TBD";
-  data["Temperature"] = calculateAverageTemperature();
+  data["Temperature"] = lastAverage;
   data["Fan level"] = "TBD";
   data["Status Byte"] = "TBD";
 
@@ -184,9 +189,16 @@ void jsonReport(){
 
 
 void setup() {
+  pinMode(RFID_SS, OUTPUT);
+  pinMode(OLED_CS, OUTPUT); 
+  digitalWrite(RFID_SS, HIGH);
+  digitalWrite(OLED_CS, HIGH);
   Serial.begin(115200);
   SPI.begin();
-  display.begin(SSD1306_SWITCHCAPVCC);
+  if (!display.begin(SSD1306_SWITCHCAPVCC)){
+    Serial.println("SSD1306 allocation failed");
+    while (true) delay(10); 
+  }
   Wire.begin(21,22);
   bleBegin("ESP32_BLE");
   Serial.println("Program Started");
@@ -196,6 +208,9 @@ void setup() {
   display.setTextSize(1);
   display.setTextColor(SSD1306_WHITE);
   display.setCursor(0, 0);
+  display.println("OLED Ready");
+  display.display();
+  delay(1000); // Delay for 1 second to allow time for the serial output to be printed
 
   //BMP280 Sensor Code
   
@@ -255,16 +270,23 @@ void loop() {
   //BMP280 Sensor Code
  if (millis() - lastTempRead >= TEMP_INTERVAL){
     float temperature = bmp.readTemperature(); 
-    calculateAverageTemperature();
-    lastTempRead = millis(); 
-    storeTemperatureReading(temperature);
+    lastTempRead = millis();
+    if (!isnan(temperature)){
+      storeTemperatureReading(temperature);
+      lastAverage = calculateAverageTemperature();
+    } 
+    
   } 
  //OLED Display Code
  // Currnet Issues of screen not printing avarage temperature (come back later) 
+ if(millis() > oledHold && millis() - lastOledUpdate >= 1000){
+  lastOledUpdate = millis();
   display.clearDisplay();
+  display.setTextSize(1);
+  display.setTextColor(SSD1306_WHITE);
   display.setCursor(0, 0);
   display.print("Average Temperature: ");
-  display.print(calculateAverageTemperature());
+  display.print(lastAverage);
   display.println(" C");
   display.display();
 
