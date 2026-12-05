@@ -27,8 +27,8 @@
 #define SCREEN_WIDTH 128
 #define SCREEN_HEIGHT 64
 #define OLED_DC 25
-#define OLED_CS 26
-#define OLED_RST 33
+#define OLED_CS 33
+#define OLED_RST 26
 
 //Global variables
   // Variables for RFID card access control
@@ -245,6 +245,7 @@ void setup() {
 
   //Web Server Code
   server.on("/report", jsonReport);
+  server.on("/data", jsonReport);
   server.begin();
 }
 
@@ -315,4 +316,4 @@ void loop() {
     //Web Server Code
   server.handleClient(); 
 }
-
+}
