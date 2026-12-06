@@ -20,6 +20,9 @@
 // Pin definitions
 #define RFID_SS 5
 #define RFID_RST 27
+#define RFID_MOSI 23
+#define RFID_MISO 19
+#define RFID_SCK 18
 
 #define GREEN_LED 16
 #define RED_LED 17
@@ -28,7 +31,29 @@
 #define SCREEN_HEIGHT 64
 #define OLED_DC 25
 #define OLED_CS 33
+<<<<<<< HEAD
 #define OLED_RST 26
+=======
+#define OLED_RST 27
+#define OLED_CLK 18
+#define OLED_MOSI 13
+#define OLED_DIN 23
+#define POT_PIN 35
+#define FAN_LED_PIN 0
+#define HELP_BUTTON_PIN 32
+#define SD_CS 15
+#define SD_MISO 23
+#define SD_MOSI 19
+#define SD_CLK 18
+#define BMP280_SDA 21
+#define BMP280_SCL 22
+
+
+
+
+
+
+>>>>>>> origin/Euninie
 
 //Global variables
   // Variables for RFID card access control
@@ -50,6 +75,7 @@ const int MAX_TEMP_READINGS = 10; // Maximum number of readings to store
 float temperatureReadings[MAX_TEMP_READINGS] = {0}; // Array to store the temperature readings
 int readingIndex = 0; // Index for storing temperature readings
 int readingCount = 0; // Count of valid temperature readings
+<<<<<<< HEAD
 float lastAverage = 0; //variable to store the last calculated average temperature
 unsigned long oledHold = 0; // Variable to keep BLE message on OLED for a certain time
 unsigned long lastOledUpdate = 0; //Variable to limit how often OLED is updated
@@ -59,6 +85,21 @@ const char* ssid = "IOT PBL"; //WiFi SSID
 const char* password = "12345678"; //WiFi password
 bool wasConnected = false; // Variable to track BLE connection status
 int messageCount = 0; // Variable to count the number of messages received over BLE
+=======
+File dataFile; // Variable For starting the Data File
+String RFID_UID;
+const uint8_t MASK_OCCUPIED = (1 << 0); // bit 0
+const uint8_t MASK_TOO_HOT  = (1 << 1); // bit 1
+const uint8_t MASK_HELP     = (1 << 2); // bit 2
+uint8_t statusByte = 0;
+uint8_t prevStatusByte = 0;
+bool occupied = false;
+float avgTempC = 0.0f;
+
+volatile bool helpFlag = false;
+volatile unsigned long lastHelpMs = 0;
+
+>>>>>>> origin/Euninie
 
 // Creating library objects
 Adafruit_BMP280 bmp; // Object for BMP280 sensor
@@ -85,6 +126,7 @@ float calculateAverageTemperature() {
     sum += temperatureReadings[i];
     //delay(1000); // Delay for 10 milliseconds to allow time for the serial output to be printed
   }
+<<<<<<< HEAD
     return sum / readingCount;
   //  float average = sum / readingCount;
   //   Serial.print("Average Temperature: ");
@@ -93,6 +135,13 @@ float calculateAverageTemperature() {
   //   delay(1000); // Delay for 1 second to allow time for the serial output to be printed
   //   return average;
 
+=======
+   float average = sum / readingCount;
+    avgTempC = average; // Euninie- i added a variable for the average temperature to be used in the status byte
+    Serial.print("Average Temperature: ");
+    Serial.print(average);
+    Serial.println(" C");
+>>>>>>> origin/Euninie
 }
 
 //LED Functions
@@ -152,7 +201,14 @@ bool isAuthorized(String uid) {
       return true; 
     } 
   } 
-  return false; 
+  return false;
+ }
+ void IRAM_ATTR helpISR() {
+  unsigned long now = millis();
+  if (now - lastHelpMs > 200) {
+    lastHelpMs = now;
+    helpFlag = true; 
+  } 
 } 
 
 //BLE OLED Funtions
@@ -186,6 +242,7 @@ void jsonReport(){
   server.send(200, "application/json", output);
 
 }
+
 
 
 void setup() {
@@ -234,6 +291,7 @@ void setup() {
   //LED Code
   pinMode(GREEN_LED, OUTPUT);
   pinMode(RED_LED, OUTPUT);
+<<<<<<< HEAD
   
   //WiFi Code
   WiFi.softAP(ssid, password);
@@ -247,6 +305,35 @@ void setup() {
   server.on("/report", jsonReport);
   server.on("/data", jsonReport);
   server.begin();
+=======
+  //Button event interrupt for help button
+  pinMode(HELP_BUTTON_PIN, INPUT_PULLUP);
+  attachInterrupt(digitalPinToInterrupt(HELP_BUTTON_PIN), helpISR, FALLING);
+  // initializing Data Checking file 
+  
+  dataFile = SD.open("log.csv", FILE_WRITE);
+  if (dataFile) {
+    dataFile.print("Time,Status");
+    dataFile.close();
+    // Data Checkin Files's code 
+   unsigned long timeInSeconds = millis() / 1000;
+
+    RFID_UID = getUID();
+
+  Serial.print("Status =");
+  Serial.println(RFID_UID);
+
+  dataFile = SD.open("log.csv", FILE_WRITE);
+  dataFile.print(timeInSeconds);
+  dataFile.print(",");
+  dataFile.println(RFID_UID);
+  dataFile.close();
+  delay(1000);
+
+}
+  // 5 kHz PWM, 8-bit resolution (0-255)
+  ledcAttach(FAN_LED_PIN, 5000, 8);
+>>>>>>> origin/Euninie
 }
 
 void loop() {
@@ -257,7 +344,18 @@ void loop() {
     Serial.println(uid);
 
   if (isAuthorized(uid)) {
+    //This is for the status byte to indicate if the locker is occupied or not
+      occupied = !occupied; 
+      if (occupied) {
+        statusByte |= MASK_OCCUPIED;// 
+      } else {
+        statusByte &= ~MASK_OCCUPIED;
+      }
+    
       onAccessGranted();
+      dataFile.print("check in"); // Euninie was here (Data checking in)
+      dataFile.print(getUID());
+
     } 
   else {
       onAccessDenied();
@@ -268,6 +366,13 @@ void loop() {
     allIndicatorsOff();
     indicatorOn = false;
   }
+  if (helpFlag) {
+    helpFlag = false;
+    statusByte |= MASK_HELP; // Set the help bit in the status byte
+    dataFile.print("Help button pressed");
+    dataFile.print(getUID());
+  }
+
   //BMP280 Sensor Code
  if (millis() - lastTempRead >= TEMP_INTERVAL){
     float temperature = bmp.readTemperature(); 
@@ -290,6 +395,7 @@ void loop() {
   display.print(lastAverage);
   display.println(" C");
   display.display();
+<<<<<<< HEAD
 
   //BLE Code
   if (bleIsConnected() == true && wasConnected == false){
@@ -317,3 +423,23 @@ void loop() {
   server.handleClient(); 
 }
 }
+=======
+// Fan speed
+int potValue = analogRead(POT_PIN);
+int setPointC = map(potValue, 0, 4095, 18, 30); // Map potentiometer value to temperature range (18°C to 30°C)
+
+if (avgTempC > setPointC) {
+  statusByte |= MASK_TOO_HOT;
+} else {
+  statusByte &= ~MASK_TOO_HOT;
+}
+
+int duty = 0;
+if (occupied && avgTempC > setPointC) {
+  duty = map((int)avgTempC, setPointC, setPointC + 10, 50, 255);
+  if (duty > 255) duty = 255;
+}
+ledcWrite(FAN_LED_PIN, duty);
+ 
+}
+>>>>>>> origin/Euninie
