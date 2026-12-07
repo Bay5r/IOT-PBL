@@ -31,29 +31,13 @@
 #define SCREEN_HEIGHT 64
 #define OLED_DC 25
 #define OLED_CS 33
-<<<<<<< HEAD
 #define OLED_RST 26
-=======
-#define OLED_RST 27
-#define OLED_CLK 18
-#define OLED_MOSI 13
-#define OLED_DIN 23
-#define POT_PIN 35
-#define FAN_LED_PIN 0
-#define HELP_BUTTON_PIN 32
-#define SD_CS 15
-#define SD_MISO 23
-#define SD_MOSI 19
-#define SD_CLK 18
-#define BMP280_SDA 21
-#define BMP280_SCL 22
 
-
-
-
-
-
->>>>>>> origin/Euninie
+#define HELP_BUTTON_PIN 14
+#define FAN_LED_PIN 13
+#define POT_PIN 34
+#define SD_CS 4
+#define FAN_PWM_CHANNEL 0
 
 //Global variables
   // Variables for RFID card access control
@@ -75,7 +59,6 @@ const int MAX_TEMP_READINGS = 10; // Maximum number of readings to store
 float temperatureReadings[MAX_TEMP_READINGS] = {0}; // Array to store the temperature readings
 int readingIndex = 0; // Index for storing temperature readings
 int readingCount = 0; // Count of valid temperature readings
-<<<<<<< HEAD
 float lastAverage = 0; //variable to store the last calculated average temperature
 unsigned long oledHold = 0; // Variable to keep BLE message on OLED for a certain time
 unsigned long lastOledUpdate = 0; //Variable to limit how often OLED is updated
@@ -85,7 +68,6 @@ const char* ssid = "IOT PBL"; //WiFi SSID
 const char* password = "12345678"; //WiFi password
 bool wasConnected = false; // Variable to track BLE connection status
 int messageCount = 0; // Variable to count the number of messages received over BLE
-=======
 File dataFile; // Variable For starting the Data File
 String RFID_UID;
 const uint8_t MASK_OCCUPIED = (1 << 0); // bit 0
@@ -95,11 +77,11 @@ uint8_t statusByte = 0;
 uint8_t prevStatusByte = 0;
 bool occupied = false;
 float avgTempC = 0.0f;
+int fanDuty = 0;
 
 volatile bool helpFlag = false;
 volatile unsigned long lastHelpMs = 0;
 
->>>>>>> origin/Euninie
 
 // Creating library objects
 Adafruit_BMP280 bmp; // Object for BMP280 sensor
@@ -124,24 +106,12 @@ float calculateAverageTemperature() {
     float sum = 0;
     for (int i = 0; i < readingCount; i++) {
     sum += temperatureReadings[i];
-    //delay(1000); // Delay for 10 milliseconds to allow time for the serial output to be printed
   }
-<<<<<<< HEAD
     return sum / readingCount;
-  //  float average = sum / readingCount;
-  //   Serial.print("Average Temperature: ");
-  //   Serial.print(average);
-  //   Serial.println(" C");
-  //   delay(1000); // Delay for 1 second to allow time for the serial output to be printed
-  //   return average;
-
-=======
-   float average = sum / readingCount;
+    float average = sum / readingCount;
     avgTempC = average; // Euninie- i added a variable for the average temperature to be used in the status byte
-    Serial.print("Average Temperature: ");
-    Serial.print(average);
-    Serial.println(" C");
->>>>>>> origin/Euninie
+     return average;
+
 }
 
 //LED Functions
@@ -201,14 +171,7 @@ bool isAuthorized(String uid) {
       return true; 
     } 
   } 
-  return false;
- }
- void IRAM_ATTR helpISR() {
-  unsigned long now = millis();
-  if (now - lastHelpMs > 200) {
-    lastHelpMs = now;
-    helpFlag = true; 
-  } 
+  return false; 
 } 
 
 //BLE OLED Funtions
@@ -232,18 +195,42 @@ void showOnOLED(String title, String message){
 void jsonReport(){
   JsonDocument data;
   // Add key : value pairs (Common Commands: "Add a Key and Value").
-  data["Room Status"] = "TBD";
+  data["Room Status"] =  occupied ? "Occupied" : "Vacant";
   data["Temperature"] = lastAverage;
-  data["Fan level"] = "TBD";
-  data["Status Byte"] = "TBD";
+  data["Fan level"] = fanDuty;
+  data["Status Byte"] = map(fanDuty, 0, 255, 0, 100); // Map fan duty cycle to percentage
+  String bits = String(statusByte, BIN);
+  while (bits.length() < 8) {
+    bits = "0" + bits;
+  }
+  data["Status Byte"] = bits;
 
   String output;
   serializeJson(data, output);
   server.send(200, "application/json", output);
-
 }
 
+void logEvent(const char* event, String cardUid) {
+  File f = SD.open("log.csv", FILE_APPEND);
+  if (!f) {
+    Serial.println("Failed to open log file for writing");
+    return;
+  }
+  f.print(millis() / 1000); // Log time in seconds
+  f.print(",");
+  f.print(event);
+  f.print(",");
+  f.println(cardUid);
+  f.close();
+}
 
+void IRAM_ATTR helpISR() {
+  unsigned long currentMillis = millis();
+  if (currentMillis - lastHelpMs > 200) { // Debounce time of 200 milliseconds
+    helpFlag = true;
+    lastHelpMs = currentMillis;
+  }
+}
 
 void setup() {
   pinMode(RFID_SS, OUTPUT);
@@ -291,7 +278,6 @@ void setup() {
   //LED Code
   pinMode(GREEN_LED, OUTPUT);
   pinMode(RED_LED, OUTPUT);
-<<<<<<< HEAD
   
   //WiFi Code
   WiFi.softAP(ssid, password);
@@ -302,38 +288,53 @@ void setup() {
   Serial.println("BLE Started");
 
   //Web Server Code
+  pinMode (SD_CS, OUTPUT);
+  digitalWrite(SD_CS, HIGH);
+  if (!SD.begin(SD_CS)) {
+    Serial.println("SD init failed");
+  }
   server.on("/report", jsonReport);
   server.on("/data", jsonReport);
   server.begin();
-=======
+  
   //Button event interrupt for help button
   pinMode(HELP_BUTTON_PIN, INPUT_PULLUP);
   attachInterrupt(digitalPinToInterrupt(HELP_BUTTON_PIN), helpISR, FALLING);
-  // initializing Data Checking file 
   
-  dataFile = SD.open("log.csv", FILE_WRITE);
-  if (dataFile) {
-    dataFile.print("Time,Status");
-    dataFile.close();
-    // Data Checkin Files's code 
-   unsigned long timeInSeconds = millis() / 1000;
+  // initializing Data Checking file 
+  if (!SD.exists("/log.csv")) {
+    File f = SD.open("/log.csv", FILE_WRITE);
+    if (f) {
+      f.println("Time,Event,Card UID");
+      f.close();
+    }
+  }
+  logEvent("boot", "N/A");
+   
+  
 
-    RFID_UID = getUID();
+  // dataFile = SD.open("log.csv", FILE_WRITE);
+  // if (dataFile) {
+  //   dataFile.print("Time,Status");
+  //   dataFile.close();
+  //   // Data Checkin Files's code 
+  //  unsigned long timeInSeconds = millis() / 1000;
 
-  Serial.print("Status =");
-  Serial.println(RFID_UID);
+  //   RFID_UID = getUID();
 
-  dataFile = SD.open("log.csv", FILE_WRITE);
-  dataFile.print(timeInSeconds);
-  dataFile.print(",");
-  dataFile.println(RFID_UID);
-  dataFile.close();
-  delay(1000);
+  // Serial.print("Status =");
+  // Serial.println(RFID_UID);
 
-}
+  // dataFile = SD.open("log.csv", FILE_WRITE);
+  // dataFile.print(timeInSeconds);
+  // dataFile.print(",");
+  // dataFile.println(RFID_UID);
+  // dataFile.close();
+  // delay(1000);
+
   // 5 kHz PWM, 8-bit resolution (0-255)
-  ledcAttach(FAN_LED_PIN, 5000, 8);
->>>>>>> origin/Euninie
+  ledcSetup(FAN_PWM_CHANNEL, 5000, 8);
+  ledcAttachPin(FAN_LED_PIN, FAN_PWM_CHANNEL);
 }
 
 void loop() {
@@ -353,8 +354,7 @@ void loop() {
       }
     
       onAccessGranted();
-      dataFile.print("check in"); // Euninie was here (Data checking in)
-      dataFile.print(getUID());
+      logEvent(occupied ? "check in" : "check out", uid); // Euninie was here (Data checking in)
 
     } 
   else {
@@ -395,7 +395,23 @@ void loop() {
   display.print(lastAverage);
   display.println(" C");
   display.display();
-<<<<<<< HEAD
+// Fan speed
+int potValue = analogRead(POT_PIN);
+int setPointC = map(potValue, 0, 4095, 18, 30); // Map potentiometer value to temperature range (18°C to 30°C)
+
+if (avgTempC > setPointC) {
+  statusByte |= MASK_TOO_HOT;
+} else {
+  statusByte &= ~MASK_TOO_HOT;
+}
+
+int duty = 0;
+if (occupied && avgTempC > setPointC) {
+  duty = map((int)avgTempC, setPointC, setPointC + 10, 50, 255);
+  if (duty > 255) duty = 255;
+}
+ledcWrite(FAN_PWM_CHANNEL, duty);
+fanDuty = duty; // Store the fan duty cycle for reporting
 
   //BLE Code
   if (bleIsConnected() == true && wasConnected == false){
@@ -423,23 +439,3 @@ void loop() {
   server.handleClient(); 
 }
 }
-=======
-// Fan speed
-int potValue = analogRead(POT_PIN);
-int setPointC = map(potValue, 0, 4095, 18, 30); // Map potentiometer value to temperature range (18°C to 30°C)
-
-if (avgTempC > setPointC) {
-  statusByte |= MASK_TOO_HOT;
-} else {
-  statusByte &= ~MASK_TOO_HOT;
-}
-
-int duty = 0;
-if (occupied && avgTempC > setPointC) {
-  duty = map((int)avgTempC, setPointC, setPointC + 10, 50, 255);
-  if (duty > 255) duty = 255;
-}
-ledcWrite(FAN_LED_PIN, duty);
- 
-}
->>>>>>> origin/Euninie
