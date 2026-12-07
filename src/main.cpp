@@ -101,6 +101,7 @@ void storeTemperatureReading(float temp) {
 float calculateAverageTemperature() {
   if (readingCount == 0) {
     Serial.println("No temperature readings available.");
+    avgTempC = 0.0f;
     return 0;
   }
     float sum = 0;
@@ -395,6 +396,7 @@ void loop() {
   display.print(lastAverage);
   display.println(" C");
   display.display();
+ } 
 // Fan speed
 int potValue = analogRead(POT_PIN);
 int setPointC = map(potValue, 0, 4095, 18, 30); // Map potentiometer value to temperature range (18°C to 30°C)
