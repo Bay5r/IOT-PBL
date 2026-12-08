@@ -102,14 +102,13 @@ float calculateAverageTemperature() {
   if (readingCount == 0) {
     Serial.println("No temperature readings available.");
     avgTempC = 0.0f;
-    return 0;
+    return 0.0f;
   }
-    float sum = 0;
+    float sum = 0.0f;
     for (int i = 0; i < readingCount; i++) {
     sum += temperatureReadings[i];
   }
-    return sum / readingCount;
-    float average = sum / readingCount;
+    float average = sum / readingCount; // i remove "return sum /readingCount" because everything following it wouldnt execute
     avgTempC = average; // Euninie- i added a variable for the average temperature to be used in the status byte
      return average;
 
@@ -146,13 +145,10 @@ void onAccessDenied()
 }
 
 //Turns RFID card's UID bytes into text
-String getUID()
-{
+String getUID(){
   String uid = "";
-  for (byte i = 0; i < rfid.uid.size; i++)
-  {
-    if (rfid.uid.uidByte[i] < 0x10)
-    {
+  for (byte i = 0; i < rfid.uid.size; i++) {
+    if (rfid.uid.uidByte[i] < 0x10) {
       uid = uid + "0";
     }
     uid = uid + String(rfid.uid.uidByte[i], HEX);
@@ -199,7 +195,7 @@ void jsonReport(){
   data["Room Status"] =  occupied ? "Occupied" : "Vacant";
   data["Temperature"] = lastAverage;
   data["Fan level"] = fanDuty;
-  data["Status Byte"] = map(fanDuty, 0, 255, 0, 100); // Map fan duty cycle to percentage
+  //data["Status Byte"] = map(fanDuty, 0, 255, 0, 100); // Map fan duty cycle to percentage
   String bits = String(statusByte, BIN);
   while (bits.length() < 8) {
     bits = "0" + bits;
@@ -403,8 +399,13 @@ int setPointC = map(potValue, 0, 4095, 18, 30); // Map potentiometer value to te
 
 if (avgTempC > setPointC) {
   statusByte |= MASK_TOO_HOT;
-} else {
+}
+ else {
   statusByte &= ~MASK_TOO_HOT;
+}
+  if (statusByte != prevStatusByte) {
+  Serial.println(statusByte, BIN);
+  prevStatusByte = statusByte;
 }
 
 int duty = 0;
