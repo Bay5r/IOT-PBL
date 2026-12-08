@@ -413,8 +413,10 @@ if (occupied && avgTempC > setPointC) {
   duty = map((int)avgTempC, setPointC, setPointC + 10, 50, 255);
   if (duty > 255) duty = 255;
 }
-ledcWrite(FAN_PWM_CHANNEL, duty);
-fanDuty = duty; // Store the fan duty cycle for reporting
+  ledcWrite(FAN_LED_PIN , duty);
+    fanDuty = duty;
+//ledcWrite(FAN_PWM_CHANNEL, duty);
+  //fanDuty = duty; // Store the fan duty cycle for reporting
 
   //BLE Code
   if (bleIsConnected() == true && wasConnected == false){
