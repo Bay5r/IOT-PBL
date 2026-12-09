@@ -43,7 +43,7 @@
   // Variables for RFID card access control
 String uid;
 const int NUM_CARDS = 2; // Number of allowed cards
-const String allowedCards[NUM_CARDS] = {"A7 53 2E 06", "53 4E 04 56"}; // Allowed card UIDs
+const String allowedCards[NUM_CARDS] = {"DO 21 F9 5F", "53 4E 04 56"}; // Allowed card UIDs
 unsigned long indicatorStart = 0; // Variable to store the start time of the indicator
 unsigned long indicatorTime = 0; // Variable to store the duration of the indicator
 
