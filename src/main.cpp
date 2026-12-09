@@ -33,11 +33,11 @@
 #define OLED_CS 33
 #define OLED_RST 26
 
-#define HELP_BUTTON_PIN 14
+#define HELP_BUTTON_PIN 32
 #define FAN_LED_PIN 13
 #define POT_PIN 34
 #define SD_CS 4
-#define FAN_PWM_CHANNEL 0
+
 
 //Global variables
   // Variables for RFID card access control
@@ -330,8 +330,7 @@ void setup() {
   // delay(1000);
 
   // 5 kHz PWM, 8-bit resolution (0-255)
-  ledcSetup(FAN_PWM_CHANNEL, 5000, 8);
-  ledcAttachPin(FAN_LED_PIN, FAN_PWM_CHANNEL);
+  ledcAttach(FAN_LED_PIN, 5000, 8)
 }
 
 void loop() {
@@ -415,6 +414,12 @@ if (occupied && avgTempC > setPointC) {
 }
   ledcWrite(FAN_LED_PIN , duty);
     fanDuty = duty;
+  static int lastPrintedDuty = -1;
+if (fanDuty != lastPrintedDuty) {
+  Serial.print("fanDuty: ");
+  Serial.println(fanDuty);
+  lastPrintedDuty = fanDuty;
+}
 //ledcWrite(FAN_PWM_CHANNEL, duty);
   //fanDuty = duty; // Store the fan duty cycle for reporting
 
