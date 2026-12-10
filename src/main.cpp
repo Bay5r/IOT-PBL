@@ -90,7 +90,7 @@ Adafruit_SSD1306 display(SCREEN_WIDTH, SCREEN_HEIGHT,&SPI, OLED_DC, OLED_RST, OL
 WebServer server(80); // Create a web server object on port 80
 
 //BMP280 Functions
-void storeTemperatureReading(float temp) {
+void storeTemperatureReading(float temp) { 
   temperatureReadings[readingIndex] = temp;
   readingIndex = (readingIndex + 1) % MAX_TEMP_READINGS;
   if (readingCount < MAX_TEMP_READINGS) {
@@ -98,7 +98,7 @@ void storeTemperatureReading(float temp) {
   }
 }
 
-float calculateAverageTemperature() {
+float calculateAverageTemperature() { //Based on Lab 6
   if (readingCount == 0) {
     Serial.println("No temperature readings available.");
     avgTempC = 0.0f;
@@ -114,7 +114,7 @@ float calculateAverageTemperature() {
 
 }
 
-//LED Functions
+//LED Functions //Based on Lab 9 
 void startIndicatorTimer(unsigned long duration)
 {
   indicatorStart = millis();
@@ -144,7 +144,7 @@ void onAccessDenied()
   startIndicatorTimer(1000);
 }
 
-//Turns RFID card's UID bytes into text
+//Turns RFID card's UID bytes into text //Based on Lab 9
 String getUID(){
   String uid = "";
   for (byte i = 0; i < rfid.uid.size; i++) {
@@ -160,7 +160,7 @@ String getUID(){
   uid.toUpperCase();
   return uid;
 }
-// Checks if card's UID is in list of allowed cards
+// Checks if card's UID is in list of allowed cards //Based on Lab 9
 bool isAuthorized(String uid) { 
   for (int i = 0; i < NUM_CARDS; i++) { 
     if (uid == allowedCards[i]) 
@@ -171,7 +171,7 @@ bool isAuthorized(String uid) {
   return false; 
 } 
 
-//BLE OLED Funtions
+//BLE OLED Funtions //Based on Lab 6
 void showOnOLED(String title, String message){
   display.clearDisplay();
   display.setTextColor(SSD1306_WHITE);
@@ -188,8 +188,8 @@ void showOnOLED(String title, String message){
   display.display();
   oledHold = millis() + 3000; // Keep the message on the OLED for 3 seconds
 }
-
-void jsonReport(){
+//JSON Web Server Function //Based on Lab 11
+void jsonReport(){  
   JsonDocument data;
   // Add key : value pairs (Common Commands: "Add a Key and Value").
   data["Room Status"] =  occupied ? "Occupied" : "Vacant";
@@ -221,6 +221,7 @@ void logEvent(const char* event, String cardUid) {
   f.close();
 }
 
+//Help Button Interrupt Service Routine //Based on Lab 10
 void IRAM_ATTR helpISR() {
   unsigned long currentMillis = millis();
   if (currentMillis - lastHelpMs > 200) { // Debounce time of 200 milliseconds
@@ -253,7 +254,7 @@ void setup() {
   display.display();
   delay(1000); // Delay for 1 second to allow time for the serial output to be printed
 
-  //BMP280 Sensor Code
+  //BMP280 Sensor Code //Based on Lab 6
   
   Serial.println();
   if (bmp.begin(0x76)) {
@@ -266,7 +267,7 @@ void setup() {
     Serial.println("Could not find BMP280 sensor");
   }
 
-  // RFID code
+  // RFID code //Based on Lab 9
   rfid.PCD_Init();
   delay(10);
   rfid.PCD_DumpVersionToSerial();
@@ -276,6 +277,7 @@ void setup() {
   pinMode(GREEN_LED, OUTPUT);
   pinMode(RED_LED, OUTPUT);
   
+  //Based on Lab 7
   //WiFi Code
   WiFi.softAP(ssid, password);
   Serial.print("Access Point \"");
@@ -284,6 +286,7 @@ void setup() {
   //BLE Code
   Serial.println("BLE Started");
 
+  //Based on Lab 7 and Lab 11
   //Web Server Code
   pinMode (SD_CS, OUTPUT);
   digitalWrite(SD_CS, HIGH);
@@ -298,7 +301,7 @@ void setup() {
   pinMode(HELP_BUTTON_PIN, INPUT_PULLUP);
   attachInterrupt(digitalPinToInterrupt(HELP_BUTTON_PIN), helpISR, FALLING);
   
-  // initializing Data Checking file 
+  // initializing Data Checking file  
   if (!SD.exists("/log.csv")) {
     File f = SD.open("/log.csv", FILE_WRITE);
     if (f) {
@@ -334,7 +337,7 @@ void setup() {
 }
 
 void loop() {
-  //RFID code
+  //RFID code //Bassed on lab 9
   if (rfid.PICC_IsNewCardPresent() && rfid.PICC_ReadCardSerial()) {
     String uid = getUID();
     Serial.print("Card UID: ");
@@ -423,7 +426,7 @@ if (fanDuty != lastPrintedDuty) {
 //ledcWrite(FAN_PWM_CHANNEL, duty);
   //fanDuty = duty; // Store the fan duty cycle for reporting
 
-  //BLE Code
+  //BLE Code  //Based on lab 8
   if (bleIsConnected() == true && wasConnected == false){
     wasConnected = true;
     Serial.println("Phone Connected");
